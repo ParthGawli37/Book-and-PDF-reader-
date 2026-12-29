@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 import { docxFile, epubFile, file, pdfFile, spokenText, storyPdf, useTestVoice } from './fixtures.js';
 
 const problems = new WeakMap();
+const allowed = new WeakSet(); // tests that ask for a download on purpose
 
 test.beforeEach(({ page }) => {
   const seen = [];
   problems.set(page, seen);
   page.on('pageerror', (error) => seen.push(error.message));
   page.on('request', (request) => {
-    if (!/^(?:http:\/\/localhost|data:|blob:)/.test(request.url())) seen.push(`outside request: ${request.url()}`);
+    if (!/^(?:http:\/\/localhost|data:|blob:)/.test(request.url()) && !allowed.has(page)) seen.push(`outside request: ${request.url()}`);
   });
 });
 test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]));
@@ -19,6 +20,18 @@ async function open(page, upload, options) {
   await page.setInputFiles('#file', upload);
   await expect(page.locator('#page')).toBeVisible();
 }
+
+async function keepLibrary(page) {
+  await page.goto('/');
+  await page.getByLabel('Keep my library on this device').check();
+  await expect(page.locator('#keep')).toBeEnabled();
+}
+
+const stored = (page) => page.evaluate(async () => ({
+  local: Object.keys(localStorage), session: Object.keys(sessionStorage), cookies: document.cookie,
+  databases: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys(),
+}));
+const NOTHING = { local: [], session: [], cookies: '', databases: [], caches: [] };
 
 const play = (page) => page.getByRole('button', { name: 'Read aloud' }).click();
 const finished = (page) => expect(page.getByRole('button', { name: 'Read aloud' })).toBeVisible({ timeout: 15_000 });
@@ -105,8 +118,9 @@ test('pausing stops, and playing again repeats the same sentence', async ({ page
 });
 
 test('voice, speed and size are kept after a reload', async ({ page }) => {
+  await keepLibrary(page);
   await open(page, epubFile());
-  await page.getByLabel('Voice').selectOption('ben');
+  await page.locator('#voice').selectOption('ben');
   await page.getByLabel('Speed').selectOption('1.3');
   await page.getByRole('button', { name: 'Larger' }).click();
   await page.reload();
@@ -154,4 +168,166 @@ test('fits a phone screen', async ({ page }) => {
   }));
   expect(wide).toBeLessThanOrEqual(360);
   expect(inside).toBe(true);
+});
+
+// The storyteller voice: the real code, with a tiny stand-in for the big model.
+
+async function serveVoice(page) {
+  allowed.add(page);
+  const requests = [];
+  await page.route('https://huggingface.co/**', (route) => {
+    requests.push(route.request().url());
+    const headers = { 'access-control-allow-origin': '*' };
+    if (route.request().url().endsWith('.onnx')) return route.fulfill({ path: 'tests/app/voice/tiny-voice.onnx', headers });
+    return route.fulfill({ body: Buffer.alloc(510 * 256 * 4), headers });
+  });
+  await page.addInitScript(() => {
+    window.played = [];
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function play(...args) {
+      window.played.push(this.buffer.duration);
+      return start.apply(this, args);
+    };
+  });
+  return requests;
+}
+
+const say = 'Ann ran. Bob sat.\n\nCat hid.';
+
+test('with the library kept, the storyteller voice downloads once and reads to the end', async ({ page }) => {
+  const requests = await serveVoice(page);
+  await keepLibrary(page);
+  await open(page, file('Three.txt', say));
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.locator('#notice')).toBeHidden();
+  await expect(page.locator('#voice')).toHaveValue('story:af_heart');
+  await play(page);
+  await expect.poll(() => page.evaluate(() => window.played.length)).toBe(3);
+  await finished(page);
+  expect(await spokenText(page)).toEqual([]);
+  expect((await page.evaluate(() => window.played)).every((seconds) => seconds > 0.1)).toBe(true);
+
+  const before = requests.length;
+  await page.reload();
+  await page.getByRole('button', { name: 'Three', exact: true }).click();
+  await play(page);
+  await expect.poll(() => page.evaluate(() => window.played.length)).toBe(3);
+  expect(requests).toHaveLength(before);
+  await expect(page.locator('#offer')).toBeHidden();
+});
+
+test('the browser voice reads while the storyteller downloads', async ({ page }) => {
+  await serveVoice(page);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/*.onnx', async (route) => { await held; await route.fallback(); });
+  await open(page, file('Long.txt', 'One two three. '.repeat(60)), { pace: 60 });
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await play(page);
+  await expect.poll(() => spokenText(page).then((s) => s.length)).toBeGreaterThan(2);
+  release();
+  await expect.poll(() => page.evaluate(() => window.played.length)).toBeGreaterThan(1);
+});
+
+test('a failed voice download is explained and reading still works', async ({ page }) => {
+  allowed.add(page);
+  await page.route('https://huggingface.co/**', (route) => route.abort());
+  await open(page, file('Three.txt', say));
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be downloaded');
+  await play(page);
+  await finished(page);
+  expect(await spokenText(page)).toHaveLength(3);
+});
+
+test('text in another script goes to a browser voice', async ({ page }) => {
+  await serveVoice(page);
+  await open(page, file('Mixed.txt', 'Hello there.\n\nसूरज निकला।'));
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.locator('#notice')).toBeHidden();
+  await play(page);
+  await expect(page.getByRole('alert')).toContainText('no voice for this language');
+  expect(await page.evaluate(() => window.played.length)).toBe(1);
+});
+
+// The library
+
+test('books are kept when asked, with the place reached, and can be removed', async ({ page }) => {
+  await keepLibrary(page);
+  await open(page, epubFile());
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.locator('[data-unit="1"]').first().click();
+  await finished(page);
+  await page.locator('[data-unit="1"]').first().click();
+  await page.reload();
+  await expect(page.locator('#shelf')).toContainText('Page 2 of 2');
+  await page.getByRole('button', { name: 'Two Tales', exact: true }).click();
+  await expect(page.locator('#number')).toHaveValue('2');
+  await expect(page.locator('.lit')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Remove Two Tales' }).click();
+  await expect(page.locator('#shelf')).not.toContainText('Two Tales');
+  await page.reload();
+  await expect(page.locator('#shelf')).toContainText('The Nature of Code');
+  await expect(page.locator('#shelf')).not.toContainText('Two Tales');
+});
+
+test('an included book is fetched when opened, credited and then kept', async ({ page }) => {
+  allowed.add(page);
+  const pdf = await storyPdf();
+  let fetched = 0;
+  await page.route('https://raw.githubusercontent.com/**', (route) => {
+    fetched += 1;
+    return route.fulfill({ body: pdf.buffer, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await useTestVoice(page);
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'CC BY-NC 3.0' })).toHaveAttribute('href', /creativecommons\.org\/licenses\/by-nc\/3\.0/);
+  await expect(page.locator('#shelf')).toContainText('Aston Zhang');
+  expect(fetched).toBe(0);
+  await page.getByRole('button', { name: 'The Nature of Code' }).click();
+  await expect(page.locator('#count')).toHaveText('of 3');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await expect(page.locator('#shelf li')).toHaveCount(2);
+  await expect(page.locator('#shelf')).toContainText('Daniel Shiffman');
+  await page.locator('.cover').first().click();
+  await expect(page.locator('#count')).toHaveText('of 3');
+  expect(fetched).toBe(1);
+});
+
+test('nothing is stored on the device unless asked', async ({ page }) => {
+  await serveVoice(page);
+  await open(page, epubFile());
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.locator('#notice')).toBeHidden();
+  await page.getByRole('button', { name: 'Larger' }).click();
+  await play(page);
+  await finished(page);
+  expect(await stored(page)).toEqual(NOTHING);
+  await expect(page).toHaveTitle('Book Reader'); // tab names end up in the history
+  // The shelf still works during the visit.
+  await page.getByRole('button', { name: 'Library' }).click();
+  await expect(page.locator('#shelf')).toContainText('Page 2 of 2');
+  await page.getByRole('button', { name: 'Two Tales', exact: true }).click();
+  await expect(page.locator('#number')).toHaveValue('2');
+  await page.reload();
+  await expect(page.locator('#shelf')).not.toContainText('Two Tales');
+});
+
+test('turning keeping off clears the device at once', async ({ page }) => {
+  await serveVoice(page);
+  await keepLibrary(page);
+  await open(page, epubFile());
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.locator('#notice')).toBeHidden();
+  expect(await stored(page)).not.toEqual(NOTHING);
+  await page.reload();
+  await page.getByLabel('Keep my library on this device').uncheck();
+  await expect(page.locator('#keep')).toBeEnabled();
+  expect(await stored(page)).toEqual(NOTHING);
+  await page.getByRole('button', { name: 'Two Tales', exact: true }).click();
+  await expect(page.locator('#count')).toHaveText('of 2');
+  await page.reload();
+  await expect(page.locator('#shelf')).not.toContainText('Two Tales');
 });

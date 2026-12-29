@@ -1,4 +1,9 @@
 import { layoutPage } from '../../src/docs/pdf-layout.js';
+import { cut, SAMPLE_RATE } from '../../src/narration/story/audio.js';
+import { split } from '../../src/narration/story/speaker.js';
+import { nextTake } from '../../src/narration/story/takes.js';
+import { prepare, tokens, toSounds } from '../../src/narration/story/phonemes.js';
+import { otherLanguage } from '../../src/narration/voices.js';
 import { describe, expect, test } from 'vitest';
 import { splitSentences } from '../../src/text/sentences.js';
 import { toSpeech } from '../../src/text/speech.js';
@@ -122,4 +127,77 @@ test('a slightly larger line standing apart is a heading', () => {
     ['heading', 'Avoiding the Biggest Trap'],
     ['paragraph', 'You had better start thinking about it now, before a three-week holiday makes you forget what you learned.'],
   ]);
+});
+
+describe('storyteller voice', () => {
+  test('cuts between sentences, even very short ones', () => {
+    const second = SAMPLE_RATE;
+    const sound = new Float32Array(second);
+    const loud = (from, to) => sound.fill(0.3, from * second, to * second);
+    loud(0.02, 0.18); loud(0.22, 0.38); loud(0.42, 0.98);
+    const clips = cut(sound, [0.2 * second, 0.4 * second, second]);
+    expect(clips.map((clip) => clip.length > 0.1 * second)).toEqual([true, true, true]);
+    expect(clips[0].length).toBeLessThan(0.25 * second);
+  });
+
+  test('says little at first and more once speech is waiting', () => {
+    const units = Array.from({ length: 8 }, (_, index) => ({ index, blockIndex: 0, type: 'paragraph', speech: 'x'.repeat(50) }));
+    expect(nextTake(units, () => false, 0, 0.5)).toHaveLength(1);
+    expect(nextTake(units, () => false, 5, 0.5)).toHaveLength(3);
+    expect(nextTake(units, () => false, 60, 0.5)).toHaveLength(4);
+    expect(nextTake(units, (unit) => unit.index < 2, 60, 0.5)[0]).toBe(units[2]);
+    units[1].blockIndex = 1;
+    expect(nextTake(units, () => false, 60, 0.5)).toHaveLength(1);
+  });
+
+  test('writes numbers and marks the way they are said', () => {
+    expect(prepare('In 1994, 1,200 people paid 3.14 at 5:05 – “Yes...”')).toBe('In 19 94, 1200 people paid 3 point 1 4 at 5 oh 5—“Yes…”');
+    expect(prepare('The 1800s and 1905')).toBe('The 18 hundreds and 19 oh 5');
+  });
+
+  test('keeps the marks that shape the tone', async () => {
+    const sounds = await toSounds('“Run!” he said, softly…', false, async (words) => [words]);
+    expect(sounds).toBe('“Run!” he said, softly…');
+    expect(tokens('a!')).toEqual([43, 5]);
+  });
+
+  test('splits a sentence that is too long without losing any of it', () => {
+    const long = Array.from({ length: 1300 }, (_, i) => (i % 90 === 89 ? 3 : 50));
+    const pieces = split(long);
+    expect(pieces.flat()).toEqual(long);
+    expect(Math.max(...pieces.map((piece) => piece.length))).toBeLessThanOrEqual(500);
+  });
+
+  test('knows text that needs another language', () => {
+    expect(otherLanguage('सूरज निकला।')).toBe('hi');
+    expect(otherLanguage('Он ушёл.')).toBe('ru');
+    expect(otherLanguage('The café in α Centauri')).toBeNull();
+  });
+});
+
+test('code and formulas are announced instead of spelled out', () => {
+  const line = (text, x, y, extra) => ({ ...pdfLine(text, x, y, 10), ...extra });
+  const blocks = layoutPage({ width: 612, height: 792, items: [
+    line('We add the numbers and print the result like this:', 72, 600),
+    line('x = 1', 72, 580, { mono: true }), line('print(x)', 72, 566, { mono: true }),
+    line('The value of the loss is given by the sum of all errors:', 72, 540),
+    line('L = ∑ (y - p)', 200, 515), line('i=1', 215, 505),
+    line('This is called the squared error of the whole model.', 72, 480),
+  ] });
+  expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'code', 'paragraph', 'formula', 'paragraph']);
+  expect(unitsFromBlocks(blocks).map((u) => u.speech)[1]).toBe('There is some code here.');
+});
+
+test('notes printed beside code are read after it', () => {
+  const line = (text, x, y, extra) => ({ ...pdfLine(text, x, y, 10), ...extra });
+  const blocks = layoutPage({ width: 612, height: 792, items: [
+    line('Each force is added in turn, as the next lines show.', 72, 600),
+    line('void apply() {', 80, 570, { mono: true }),
+    line('total.add(force);', 90, 555, { mono: true }), line('Add each force to the', 350, 555),
+    line('total, one at a time.', 350, 543),
+    line('}', 80, 540, { mono: true }),
+    line('Now we are ready to move the object.', 72, 505),
+  ] });
+  expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'code', 'paragraph', 'paragraph']);
+  expect(blocks[2].text).toBe('Add each force to the total, one at a time.');
 });

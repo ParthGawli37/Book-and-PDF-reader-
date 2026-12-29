@@ -25,6 +25,7 @@ export class Narrator {
     this.page = page;
     this.index = index;
     if (this.playing) this.start();
+    else this.getReady();
   }
 
   play() {
@@ -40,17 +41,37 @@ export class Narrator {
   setRate(rate) {
     this.rate = rate;
     if (this.playing) this.start();
+    else this.getReady();
   }
 
   setVoice(voice) {
     this.voice = voice;
     if (this.playing) this.start();
+    else this.getReady();
   }
 
   setPlaying(playing) {
     if (this.playing === playing) return;
     this.playing = playing;
     this.onState?.(playing);
+  }
+
+  // This sentence and those after it, on to the next page, so that a voice can
+  // get them ready early.
+  async ahead(units) {
+    const here = units.slice(this.index);
+    if (!this.voice?.story || here.length > 12 || this.page >= this.doc.pageCount) return here;
+    const next = await this.doc.getPage(this.page + 1).catch(() => ({ units: [] }));
+    return [...here, ...next.units.slice(0, 12)];
+  }
+
+  // Called when a page is shown, or the voice changes, but nobody is reading.
+  async getReady() {
+    if (!this.doc || this.playing || !this.voice?.story) return;
+    const { run } = this;
+    const { units } = await this.doc.getPage(this.page);
+    const ahead = await this.ahead(units);
+    if (run === this.run && !this.playing) this.engine.prepare(ahead, { voice: this.voice, rate: this.rate });
   }
 
   async start() {
@@ -72,7 +93,9 @@ export class Narrator {
         }
         const unit = units[this.index];
         this.onUnit?.(this.page, unit);
-        const spoken = await this.engine.speak(unit.speech, { voice: this.voice, rate: this.rate });
+        const ahead = await this.ahead(units);
+        if (!current()) return;
+        const spoken = await this.engine.speak(ahead, { voice: this.voice, rate: this.rate });
         if (!current()) return;
         if (!spoken) break; // something outside the app stopped the voice
         await wait(unit.pause / this.rate);

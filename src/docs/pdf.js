@@ -67,6 +67,7 @@ class PdfDocument {
       return {
         text: it.str, x: x - x0, y: y - y0, width: it.width,
         size: Math.hypot(a, b) || it.height || 10, angle: Math.atan2(b, a), font: it.fontName,
+        mono: content.styles[it.fontName]?.fontFamily === 'monospace',
       };
     });
   }

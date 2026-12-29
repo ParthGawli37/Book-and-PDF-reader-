@@ -8,6 +8,8 @@ const NUMBERED_HEADING = /^(?:\d+(?:\.\d+)+\.?\s+\p{Lu}|(?:chapter|section|part|
 const PAGE_MARK = /^(?:page\s+)?(?:\d+|[ivxlc]+)(?:\s*(?:of|\/|\|)\s*\d+)?$|^[-–—]\s*\d+\s*[-–—]$/i;
 // Words that keep their hyphen when a line breaks there: three-week, self-made.
 const KEEPS_HYPHEN = /(?:^|[^\p{L}])(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|self|well|half)$/iu;
+const MATHS = /[=<>≤≥≈≠∑∏∫∂∇√∈→∞±×÷]/;
+const MATHS_WORD = /^(?:log|exp|sin|cos|tan|max|min|lim|arg|det|var|cov|argmax|argmin|softmax)$/i;
 const NOTICE = /copyright|all rights reserved|©|^(?:https?:\/\/|www\.)\S+$|^confidential$/i;
 
 const median = (numbers) => {
@@ -21,11 +23,46 @@ export function layoutPage({ items, width, height, repeated = new Set() }) {
     .map((it) => ({ ...it, x2: it.x + it.width }));
   if (!pieces.length) return [];
 
-  const lines = columnsInOrder(pieces, width).flatMap((column, region) =>
+  const [text, notes] = notesBesideCode(pieces);
+  const lines = columnsInOrder(text, width).flatMap((column, region) =>
     linesFrom(column).map((line) => ({ ...line, region })));
-  const size = bodySize(lines);
+  for (const note of notes.sort((a, b) => a.y - b.y)) {
+    // A note is read after the code it sits beside.
+    let at = lines.findIndex((line) => line.y <= note.y + note.size);
+    if (at < 0) at = lines.length;
+    while (lines[at]?.code) at += 1;
+    lines.splice(at, 0, ...linesFrom(note.pieces).map((line) => ({ ...line, region: note })));
+  }
+  const prose = lines.filter((line) => !line.code);
+  const size = bodySize(prose.length ? prose : lines);
   const content = lines.filter((line) => !isMargin(line, size, height, repeated));
   return blocksFrom(content, size);
+}
+
+// Programming books often print remarks to the right of the code.
+function notesBesideCode(pieces) {
+  const code = pieces.filter((p) => p.mono);
+  const taken = new Set();
+  const notes = [];
+  const sameRow = (a, b) => Math.abs(a.y - b.y) < Math.max(a.size, b.size) * 0.7;
+  for (const piece of pieces) {
+    if (piece.mono || taken.has(piece)) continue;
+    const row = pieces.filter((p) => p !== piece && sameRow(p, piece) && p.x < piece.x);
+    const beside = row.length && row.every((p) => p.mono) && row.every((p) => piece.x - p.x2 > piece.size * 1.5);
+    if (!beside) continue;
+    const note = [piece];
+    taken.add(piece);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const p of pieces) {
+        if (p.mono || taken.has(p) || p.x < piece.x - 3) continue;
+        const near = note.some((n) => sameRow(n, p) || (Math.abs(p.x - piece.x) < 3 && Math.abs(n.y - p.y) < p.size * 1.8));
+        if (near) { note.push(p); taken.add(p); grew = true; }
+      }
+    }
+    notes.push({ pieces: note, y: Math.max(...note.map((p) => p.y)), size: piece.size });
+  }
+  return code.length ? [pieces.filter((p) => !taken.has(p)), notes] : [pieces, []];
 }
 
 // Finds an empty vertical gap down the middle of the page. Anything that
@@ -116,6 +153,7 @@ function linesFrom(pieces) {
       chars,
       text: chars.map((c) => c.char).join(''),
       size: main.size,
+      code: group.filter((p) => p.mono).reduce((n, p) => n + p.text.trim().length, 0) > letters * 0.5,
       bold: group.filter((p) => p.bold).reduce((n, p) => n + p.text.trim().length, 0) > letters * 0.8,
       x: chars[0]?.x ?? 0,
       x2: chars.at(-1)?.x2 ?? 0,
@@ -156,7 +194,11 @@ function blocksFrom(lines, size) {
   for (const line of lines) leftEdge.set(line.region, [...(leftEdge.get(line.region) ?? []), line.x]);
   for (const [region, xs] of leftEdge) leftEdge.set(region, median(xs));
 
+  const formulas = formulaLines(lines, size);
+
   const kind = (line, above) => {
+    if (line.code) return 'code';
+    if (formulas.has(line)) return 'formula';
     const short = line.text.length < 90;
     const ends = /[.!?,;]["”’']?$/.test(line.text);
     if (line.size >= size * 1.2 && short) return 'heading';
@@ -174,7 +216,10 @@ function blocksFrom(lines, size) {
     const type = kind(line, previous);
     const group = groups.at(-1);
     let starts = !previous || type === 'list' || type !== (group.type === 'list' ? 'text' : group.type);
-    if (!starts && type === 'heading') {
+    const byNote = previous && previous.region !== line.region && (previous.region.pieces || line.region.pieces);
+    if (type === 'code' || type === 'formula') {
+      starts = type !== group?.type; // a listing is one thing, blank lines and all
+    } else if (!starts && type === 'heading') {
       starts = Math.abs(previous.size - line.size) > 1 || previous.y - line.y > line.size * 2.2;
     } else if (!starts && previous.region === line.region) {
       const indented = line.x - leftEdge.get(line.region) > size * 0.8 && line.x - leftEdge.get(line.region) < size * 5;
@@ -182,17 +227,35 @@ function blocksFrom(lines, size) {
       const ended = /[.!?:…]["”’')\]]*$/.test(previous.text);
       starts = previous.y - line.y > leading * 1.45 || (group.type !== 'list' && indented && ended && (!previousIndented || /^[“"‘]/.test(line.text) || /[”"’]$/.test(previous.text)));
     }
-    if (starts) groups.push({ type, lines: [line] });
+    if (starts || byNote) groups.push({ type, lines: [line] });
     else group.lines.push(line);
   });
 
   return groups.map((group) => {
+    if (group.type === 'code' || group.type === 'formula') return joinLines(group.lines, group.type);
     // Large print that runs on in full sentences is text, not a heading.
     const words = group.lines.map((l) => l.text).join(' ');
     if (group.type === 'heading' && words.length > 80 && /[.!?]$/.test(words)) return joinLines(group.lines, 'paragraph');
     if (group.type === 'text' && looksLikeVerse(group.lines.map((l) => l.text))) return joinLines(group.lines, 'verse');
     return joinLines(group.lines, group.type === 'text' ? 'paragraph' : group.type);
   });
+}
+
+// Lines set apart as mathematics: symbols and hardly a real word. The small
+// pieces around them, such as limits above a sum, belong to them.
+function formulaLines(lines, size) {
+  // Italic letters used as mathematical names are not words.
+  const words = (line) => line.text.replace(/[\u{1d400}-\u{1d7ff}]/gu, ' ').match(/\p{L}{3,}/gu)?.filter((w) => !MATHS_WORD.test(w)).length ?? 0;
+  const found = new Set(lines.filter((line) => !line.code && MATHS.test(line.text)
+    && words(line) <= (/\(\d+(?:\.\d+)+\)$/.test(line.text) ? 3 : 0)));
+  const scrap = (line) => line.text.length < 16 && !words(line) && !/^["“‘]|\p{L}[.!?]["”’]?$/u.test(line.text);
+  for (const list of [lines, [...lines].reverse()]) {
+    list.forEach((line, i) => {
+      const before = list[i - 1];
+      if (before && found.has(before) && scrap(line) && Math.abs(before.y - line.y) < size * 2.5) found.add(line);
+    });
+  }
+  return found;
 }
 
 // Joins lines into running text while remembering where each letter was drawn.
@@ -202,10 +265,11 @@ function joinLines(lines, type) {
     const place = (c) => ({ ...c, line });
     if (i > 0) {
       const last = chars.at(-1);
-      const wrapped = type !== 'verse' && /[-\u00ad]/.test(last.char) && /\p{Ll}/u.test(chars.at(-2)?.char ?? '') && /^\p{Ll}/u.test(line.text);
+      const kept = type === 'verse' || type === 'code';
+      const wrapped = !kept && /[-\u00ad]/.test(last.char) && /\p{Ll}/u.test(chars.at(-2)?.char ?? '') && /^\p{Ll}/u.test(line.text);
       const keeps = wrapped && last.char === '-' && KEEPS_HYPHEN.test(chars.slice(-14, -1).map((c) => c.char).join(''));
       if (wrapped && !keeps) chars.pop();
-      else if (!wrapped) chars.push(place({ char: type === 'verse' ? '\n' : ' ', x: last.x2, x2: last.x2 }));
+      else if (!wrapped) chars.push(place({ char: kept ? '\n' : ' ', x: last.x2, x2: last.x2 }));
     }
     chars.push(...line.chars.map(place));
   });

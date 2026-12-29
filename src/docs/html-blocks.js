@@ -57,6 +57,11 @@ export function blocksFromNode(root) {
       return;
     }
     flush();
+    if (tag === 'PRE' && node.querySelector('code, samp, kbd')) {
+      const code = node.textContent.replace(/^\n|\s+$/g, '');
+      if (code.trim()) blocks.push({ type: 'code', text: code });
+      return;
+    }
     const heading = /^H([1-6])$/.exec(tag);
     let inner = within;
     if (heading) inner = { type: 'heading', level: Number(heading[1]) };

@@ -12,6 +12,7 @@
 <body>
   <header class="top">
     <h1 id="title">Book Reader</h1>
+    <button id="library" class="quiet" type="button" hidden>Library</button>
     <button id="open" class="quiet" type="button">Open a file</button>
     <input id="file" type="file" hidden>
   </header>
@@ -22,10 +23,22 @@
       <p>Drop a file here, or choose one from your device. It stays on your device.</p>
       <button id="choose" class="primary" type="button">Choose a file</button>
       <p class="types">PDF, EPUB, Word, text, Markdown or a saved web page</p>
+      <h3>Your library</h3>
+      <ul id="shelf"></ul>
+      <div class="keeping">
+        <label><input id="keep" type="checkbox" aria-describedby="keep-about"> Keep my library on this device</label>
+        <p id="keep-about">When this is off, closing Book Reader clears your books, your place in them, your settings and the voice.</p>
+      </div>
     </section>
     <article id="page" hidden></article>
     <p id="notice" role="alert" hidden></p>
   </main>
+
+  <aside id="offer" aria-label="Storyteller voice" hidden>
+    <p id="offer-text"></p>
+    <button id="offer-yes" class="lamp" type="button">Get the voice</button>
+    <button id="offer-no" class="quiet" type="button">Not now</button>
+  </aside>
 
   <footer id="controls" hidden>
     <div class="turn">

@@ -1,12 +1,17 @@
 // The shared model for every file type.
 //
 // A block is one heading, paragraph, list item or verse:
-//   { type: 'heading' | 'paragraph' | 'list' | 'verse', text, level?, lines? }
+//   { type: 'heading' | 'paragraph' | 'list' | 'verse' | 'code' | 'formula',
+//     text, level?, lines? }
 // A unit is one thing the narrator says before pausing: a sentence, or one
 // line of a poem.
 
 import { splitSentences } from './sentences.js';
 import { toSpeech } from './speech.js';
+
+// Read out letter by letter these make no sense, so the listener is told what
+// is on the page and can look.
+const INSTEAD = { code: 'There is some code here.', formula: 'There is a formula here.' };
 
 export function pauseAfter(unit, isLastInBlock) {
   const text = unit.text;
@@ -25,6 +30,10 @@ export function pauseAfter(unit, isLastInBlock) {
 }
 
 export function unitsFromBlock(block, blockIndex) {
+  if (INSTEAD[block.type]) {
+    const unit = { blockIndex, type: block.type, start: 0, end: block.text.length, text: block.text };
+    return [{ ...unit, speech: INSTEAD[block.type], pause: 500 }];
+  }
   const spans = block.type === 'verse' && block.lines
     ? versesFromLines(block.lines)
     : splitSentences(block.text);

@@ -106,26 +106,26 @@ const layout = (items) => layoutPage({ items, width: 612, height: 792 }).map((b)
 
 test('short lines of dialogue are people talking, not a poem', () => {
   expect(layout([
-    pdfLine('He handed Mike and me the treats and sat down at the table', 77, 418),
+    pdfLine('She poured two cups of tea and sat down by the window', 77, 418),
     pdfLine('without a word.', 77, 400),
-    pdfLine('“How is it going, boys?”', 99, 382),
-    pdfLine('“Okay,” Mike said.', 99, 364),
-    pdfLine('“Learn anything yet?” rich dad asked.', 99, 346),
-    pdfLine('We looked at each other and thought about it for a while', 77, 328),
+    pdfLine('“Is it still raining?”', 99, 382),
+    pdfLine('“A little,” Tom said.', 99, 364),
+    pdfLine('“Then we will wait,” she told him.', 99, 346),
+    pdfLine('They watched the drops run down the glass for a while', 77, 328),
   ]).map(([type]) => type)).not.toContain('verse');
 });
 
 test('a slightly larger line standing apart is a heading', () => {
   expect(layout([
     pdfLine('The first part ends with this line of ordinary text here.', 77, 400),
-    pdfLine('Avoiding the Biggest Trap', 77, 355, 17.4),
-    pdfLine('You had better start thinking about it now, before a three-', 77, 331),
+    pdfLine('Waiting for the Rain', 77, 355, 17.4),
+    pdfLine('You had better start packing for the trip now, before a three-', 77, 331),
     pdfLine('week holiday makes you for-', 77, 313),
     pdfLine('get what you learned.', 77, 295),
   ])).toEqual([
     ['paragraph', 'The first part ends with this line of ordinary text here.'],
-    ['heading', 'Avoiding the Biggest Trap'],
-    ['paragraph', 'You had better start thinking about it now, before a three-week holiday makes you forget what you learned.'],
+    ['heading', 'Waiting for the Rain'],
+    ['paragraph', 'You had better start packing for the trip now, before a three-week holiday makes you forget what you learned.'],
   ]);
 });
 

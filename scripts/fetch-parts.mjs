@@ -1,6 +1,7 @@
 // Gathers what the teacher runs on: DocIntel, unchanged, from its own
 // repository, the Python packages it uses, and a Python that runs in the
-// browser. Runs before a build. Everything is pinned and checked.
+// browser. Also the decoders for some kinds of picture in PDFs. Runs before a
+// build. Everything is pinned and checked.
 
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -60,5 +61,10 @@ for (const [name, bytes] of Object.entries(repository)) {
 await writeFile(new URL('python.zip', out), zipSync(files, { level: 9 }));
 for (const name of ['pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']) {
   await copyFile(new URL(`../node_modules/pyodide/${name}`, import.meta.url), new URL(name, out));
+}
+const pdf = new URL('../public/pdf/', import.meta.url);
+await mkdir(pdf, { recursive: true });
+for (const name of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) {
+  await copyFile(new URL(`../node_modules/pdfjs-dist/wasm/${name}`, import.meta.url), new URL(name, pdf));
 }
 await writeFile(new URL('version.txt', out), version);

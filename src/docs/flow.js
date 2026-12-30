@@ -17,6 +17,10 @@ export class FlowDocument {
     return this.pages[number - 1];
   }
 
+  async getUnits(number) {
+    return this.pages[number - 1].units;
+  }
+
   close() {}
 }
 

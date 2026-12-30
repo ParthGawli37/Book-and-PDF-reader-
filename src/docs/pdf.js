@@ -9,7 +9,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 export async function openPdf(bytes, name) {
   let pdf;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false, wasmUrl: new URL('pdf/', document.baseURI).href }).promise;
   } catch (error) {
     if (error.name === 'PasswordException') {
       throw new OpenError('This PDF is locked with a password. Save a copy without the password and open that.');
@@ -38,6 +38,15 @@ class PdfDocument {
       this.pages.set(number, page);
     }
     return this.pages.get(number);
+  }
+
+  // The words of a page without drawing anything, for reading a whole book fast.
+  // Which words are bold is not known this way, so some headings are missed.
+  async getUnits(number) {
+    if (this.pages.has(number)) return (await this.pages.get(number)).units;
+    const [page, items, repeated] = await Promise.all([this.pdf.getPage(number), this.getItems(number), this.repeatedMargins(number)]);
+    const [x0, y0, x1, y1] = page.view;
+    return unitsFromBlocks(layoutPage({ items, width: x1 - x0, height: y1 - y0, repeated }));
   }
 
   async readPage(number) {

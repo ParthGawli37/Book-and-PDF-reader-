@@ -67,6 +67,10 @@ test('lights the sentence being read, over its words', async ({ page }) => {
   expect(Math.abs(box.y + box.height - paper.y - (792 - 634) * scale)).toBeLessThan(8 * scale);
 });
 
+test('has the decoders some PDF pictures need', async ({ request }) => {
+  for (const name of ['jbig2', 'openjpeg', 'qcms_bg']) expect((await request.get(`/pdf/${name}.wasm`)).ok()).toBe(true);
+});
+
 test('reads two columns one after the other', async ({ page }) => {
   const column = (x, name) => Array.from({ length: 8 }, (_, i) => ({ x, y: 640 - i * 16, text: `The ${name} column has line number ${i + 1} here${i === 7 ? '.' : ''}` }));
   await open(page, await pdfFile([[{ text: 'A title that crosses the middle of the page', x: 120, y: 700, size: 18 }, ...column(60, 'left'), ...column(330, 'right')]]));

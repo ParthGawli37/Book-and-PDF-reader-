@@ -120,7 +120,7 @@ export class TeacherPanel {
     $('send').textContent = 'Stop';
     $('explain-page').disabled = $('explain-sentence').disabled = true;
     const exchange = make('div', 'exchange');
-    const answer = make('p', 'answer waiting', 'Looking in the book…');
+    const answer = make('p', 'answer waiting', this.left === undefined || this.left ? 'Reading the book…' : 'Looking in the book…');
     exchange.append(make('p', 'asked', shown), answer);
     $('talk').append(exchange);
     this.toEnd();

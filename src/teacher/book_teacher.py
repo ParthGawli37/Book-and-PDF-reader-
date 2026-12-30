@@ -165,7 +165,7 @@ class SmallModel:
         self.citations = DefaultCitationBuilder()
 
     async def stream_generate(self, query, context, system_prompt=None):
-        passages = "\n\n".join(f"[Page {page_of(r.chunk)}]\n{r.chunk.content}" for r in context)
+        passages = "\n\n".join(f"[Page {page_of(r.chunk)}]\n{r.chunk.content[:1600]}" for r in context)
         async for text in self.generate(system_prompt, f"{passages}\n\n{query}"):
             yield GenerationChunk(text=text)
         yield GenerationChunk(text="", citations=self.citations.build(context), is_final=True)

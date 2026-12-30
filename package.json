@@ -8,10 +8,10 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "teacher": "node scripts/teacher-files.mjs",
-    "start": "npm run teacher && vite --open",
-    "dev": "npm run teacher && vite",
-    "build": "npm run teacher && vite build",
+    "parts": "node scripts/fetch-parts.mjs",
+    "start": "npm run parts && vite --open",
+    "dev": "npm run parts && vite",
+    "build": "npm run parts && vite build",
     "preview": "vite preview",
     "test": "vitest run && playwright test",
     "test:unit": "vitest run",

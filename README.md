@@ -73,7 +73,7 @@ Choose **Ask the teacher** while a book is open. You can ask a question, or have
 
 It works out what kind of writing is open and explains it to suit: a story, a poem, a play, a textbook, advice such as a money book, or a news article. You can change that under **Explain it as**.
 
-Everything runs on your device, with no account, key or outside AI service. The first time you open it, Book Reader asks before downloading its two small models from Hugging Face (564 MB together). It needs about 2 GB of free memory. On a computer without a graphics card an answer can take 5 to 15 seconds to begin. Browsers other than Edge and Chrome may be slower.
+Everything runs on your device, with no account, key or outside AI service. The first time you open it, Book Reader asks before downloading its two small models from Hugging Face (564 MB together). It needs about 2 GB of free memory. On a computer without a graphics card an answer can take 5 to 15 seconds to begin, and up to 30 while it is still reading a very long book. Browsers other than Edge and Chrome may be slower.
 
 **It can be wrong.** It is a small model. When we tried it on two books and four short texts it usually found the right pages, but it sometimes explained them wrongly, most of all with poems and old plays. Check it against the lines from the book. It warns you when an answer has a number or name that is not in those lines.
 
@@ -127,7 +127,7 @@ The app tests need a browser once: `npx playwright install chromium`. To use a b
 | `src/narration` | Reads sentences in order through a voice that can be swapped |
 | `src/narration/story` | The storyteller voice: sounds, speech and cutting it into sentences |
 | `src/teacher` | The teacher: its panel, kinds of writing, models, and the agent built on DocIntel |
-| `scripts/teacher-files.mjs` | Fetches DocIntel and its Python packages before a build, at fixed versions |
+| `scripts/fetch-parts.mjs` | Gathers DocIntel, its Python packages and the PDF picture decoders before a build, at fixed versions |
 | `src/storage.js` | The only place that writes to the device, and only when asked |
 | `install.ps1`, `windows` | The Windows installer, and the launcher that opens, clears up and removes the app |
 | `public/_headers` | What a web host should send: no stored copies, and several processor cores for the voice |

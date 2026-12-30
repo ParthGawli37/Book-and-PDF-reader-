@@ -43,12 +43,19 @@ async function openModel(buffer, options) {
   return model;
 }
 
+// The search model takes 512 word pieces. Prose fits, but a page of code or
+// symbols may not, so the end of it is left out.
+const LIMIT = 500;
 async function embed(texts) {
-  const { data } = await meanings.createEmbedding({ input: texts.toJs?.() ?? texts });
-  return data.map(({ embedding }) => {
+  const vectors = [];
+  for (const text of texts.toJs?.() ?? texts) {
+    const pieces = await meanings.tokenize(text);
+    const input = pieces.length > LIMIT ? await meanings.detokenize(pieces.slice(0, LIMIT - 20)) : text;
+    const { data: [{ embedding }] } = await meanings.createEmbedding({ input });
     const size = Math.hypot(...embedding) || 1;
-    return embedding.map((n) => n / size);
-  });
+    vectors.push(embedding.map((n) => n / size));
+  }
+  return vectors;
 }
 
 const repeatsItself = (text) => {
@@ -110,7 +117,10 @@ let tellFor = null;
 let answering = false;
 async function learn() {
   for (;;) {
-    const left = answering || resting ? 0 : await quietly(() => teacher.learn(place, 4));
+    const left = answering || resting ? 0 : await quietly(() => teacher.learn(place, 4)).catch((error) => {
+      console.warn('Part of the book could not be learned.', error);
+      return 0;
+    });
     self.postMessage({ left });
     if (!left) await new Promise((resolve) => { wake = resolve; });
   }

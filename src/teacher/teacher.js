@@ -7,6 +7,10 @@ import { guessKind, styleFor } from './kinds.js';
 const EMPTY = /^(?:what|when|where|which|does|that|this|then|they|explain|more|mean|means|again|about|tell|example|give|simpler|simple|words|could|would|please|happens|next|with|have)$/;
 export const needsMore = (question) => (question.toLowerCase().match(/\p{L}{4,}/gu) ?? []).every((word) => EMPTY.test(word));
 
+// How long the first question waits for a very long book to be read. After that it is
+// answered from the pages read so far, which start where the reader is.
+const PATIENCE = 15_000;
+
 export class Teacher {
   constructor({ makeWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }) } = {}) {
     this.makeWorker = makeWorker;
@@ -63,6 +67,7 @@ export class Teacher {
     this.doc = doc;
     this.last = null;
     this.given = new Map();
+    this.patience = null;
     this.setPlace(page);
     if (this.ready) this.handedOver = this.giveBook();
   }
@@ -110,7 +115,7 @@ export class Teacher {
     const { doc } = this;
     const pages = [];
     for (const number of numbers) {
-      const text = pageText((await doc.getPage(number)).units);
+      const text = pageText(await doc.getUnits(number));
       if (doc !== this.doc) return;
       if (text) pages.push([number, text]);
     }
@@ -122,7 +127,7 @@ export class Teacher {
     const { doc } = this;
     const steps = Math.min(12, doc.pageCount);
     const numbers = [...new Set([this.page, ...Array.from({ length: steps }, (_, i) => 1 + Math.floor(((i + 0.5) / steps) * doc.pageCount))])];
-    const pages = await Promise.all(numbers.map((n) => doc.getPage(n).then(({ units }) => units, () => [])));
+    const pages = await Promise.all(numbers.map((n) => doc.getUnits(n).catch(() => [])));
     return guessKind(pages);
   }
 
@@ -130,7 +135,7 @@ export class Teacher {
   async ask(question, { kind, pageOnly = false, sentence = '', onEvent }) {
     const { page } = this;
     if (pageOnly) await this.give([page]);
-    else await this.handedOver;
+    else await (this.patience ??= Promise.race([this.handedOver, new Promise((resolve) => { setTimeout(resolve, PATIENCE); })]));
     const follows = this.last && !pageOnly && needsMore(question);
     let answer = '';
     await this.tell('ask', {

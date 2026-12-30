@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book Reader</title>
+  <meta name="description" content="Opens almost any document and reads it aloud.">
+  <meta name="theme-color" content="#17403a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317403a'/%3E%3Cpath d='M7 15a9 7 0 0 1 18 0z' fill='%23ffd873'/%3E%3Cpath d='M15 15h2v8h4v2H11v-2h4z' fill='%23fff'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-TI9ir1Jb.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ibjNcINF.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Book Reader</h1>
+    <button id="ask" class="quiet" type="button" aria-expanded="false" aria-controls="teacher" hidden>Ask the teacher</button>
+    <button id="library" class="quiet" type="button" hidden>Library</button>
+    <button id="open" class="quiet" type="button">Open a file</button>
+    <input id="file" type="file" hidden>
+  </header>
+
+  <main id="desk" tabindex="-1">
+    <section id="welcome">
+      <h2>Bring something to read. I’ll read it to you.</h2>
+      <p>Drop a file here, or choose one from your device. It stays on your device.</p>
+      <button id="choose" class="primary" type="button">Choose a file</button>
+      <p class="types">PDF, EPUB, Word, text, Markdown or a saved web page</p>
+      <h3>Your library</h3>
+      <ul id="shelf"></ul>
+      <div class="keeping">
+        <label><input id="keep" type="checkbox" aria-describedby="keep-about"> Keep my library on this device</label>
+        <p id="keep-about">When this is off, closing Book Reader clears your books, your place in them, your settings and the voice.</p>
+      </div>
+    </section>
+    <article id="page" hidden></article>
+    <p id="notice" role="alert" hidden></p>
+  </main>
+
+  <aside id="teacher" aria-label="Teacher" hidden>
+    <div class="teacher-top">
+      <h2>Teacher</h2>
+      <label>Explain it as <select id="kind"></select></label>
+      <button id="teacher-close" type="button" aria-label="Close the teacher">Close</button>
+    </div>
+    <div id="talk" tabindex="0" role="log" aria-label="Questions and answers">
+      <div id="teacher-start">
+        <p>Stuck on something? Ask about this book, or have the page you are on explained in simpler words.</p>
+        <p id="teacher-about"></p>
+        <button id="teacher-get" class="primary" type="button">Get the teacher</button>
+      </div>
+    </div>
+    <p id="teacher-status" role="status" hidden></p>
+    <form id="question-form" hidden>
+      <div class="shortcuts">
+        <button id="explain-page" type="button">Explain this page</button>
+        <button id="explain-sentence" type="button">Explain this sentence</button>
+      </div>
+      <div class="asking">
+        <label class="unseen" for="question">Your question about this book</label>
+        <input id="question" autocomplete="off" placeholder="Ask about this book" maxlength="300">
+        <button id="send" class="primary" type="submit">Ask</button>
+      </div>
+      <p>The teacher is a small model and can be wrong. Check it against the lines from the book.</p>
+    </form>
+  </aside>
+
+  <aside id="offer" aria-label="Storyteller voice" hidden>
+    <p id="offer-text"></p>
+    <button id="offer-yes" class="lamp" type="button">Get the voice</button>
+    <button id="offer-no" class="quiet" type="button">Not now</button>
+  </aside>
+
+  <footer id="controls" hidden>
+    <div class="turn">
+      <button id="previous" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="play" type="button" aria-label="Read aloud">
+        <svg class="when-paused" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 5v14l11-7z"/></svg>
+        <svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+      <button id="next" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <form id="go" class="place">
+      <label for="number">Page</label>
+      <input id="number" inputmode="numeric" autocomplete="off" size="4">
+      <span id="count"></span>
+    </form>
+    <div class="settings">
+      <label>Voice <select id="voice"></select></label>
+      <label>Speed
+        <select id="rate">
+          <option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option>
+          <option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option><option value="2">2×</option>
+        </select>
+      </label>
+      <div class="zoom" role="group" aria-label="Text size">
+        <button id="smaller" type="button" aria-label="Smaller">A</button>
+        <button id="larger" type="button" aria-label="Larger">A</button>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

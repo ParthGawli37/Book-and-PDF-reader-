@@ -255,11 +255,14 @@ test('text in another script goes to a browser voice', async ({ page }) => {
 
 test('books are kept when asked, with the place reached, and can be removed', async ({ page }) => {
   await keepLibrary(page);
-  await open(page, epubFile());
+  await open(page, epubFile(), { pace: 5000 });
   await page.getByRole('button', { name: 'Next page' }).click();
   await page.locator('[data-unit="1"]').first().click();
-  await finished(page);
-  await page.locator('[data-unit="1"]').first().click();
+  await expect.poll(() => page.evaluate(() => new Promise((done) => {
+    indexedDB.open('book-reader').onsuccess = ({ target: { result: db } }) => {
+      db.transaction('books').objectStore('books').getAll().onsuccess = ({ target }) => { db.close(); done(target.result[0].index); };
+    };
+  }))).toBe(1);
   await page.reload();
   await expect(page.locator('#shelf')).toContainText('Page 2 of 2');
   await page.getByRole('button', { name: 'Two Tales', exact: true }).click();

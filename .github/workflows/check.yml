@@ -53,3 +53,20 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -f "https://github.com/${GITHUB_REPOSITORY}.git" app
         env:
           TOKEN: ${{ github.token }}
+  # Runs the line people copy from the README, download and all.
+  readme-install:
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $line = (Get-Content README.md | Where-Object { $_ -match '^irm ' })
+          Write-Host $line
+          Invoke-Expression $line
+          bookreader
+          for ($i = 0; $i -lt 40 -and -not $page; $i++) { Start-Sleep 1; try { $page = Invoke-WebRequest http://localhost:47831/ -UseBasicParsing } catch { } }
+          if ($page.Content -notmatch 'Book Reader') { throw 'It did not open' }
+          bookreader remove
+          if (Test-Path "$env:LOCALAPPDATA\BookReader") { throw 'It was not removed' }

@@ -348,6 +348,7 @@ test('voices are alphabetical, and a chosen one stays until it is changed', asyn
   await page.locator('#rate').selectOption('1.15');
   await page.getByRole('button', { name: 'Library' }).click();
   await page.setInputFiles('#file', file('Three.txt', say));
+  await expect(page.getByRole('heading', { level: 1, name: 'Three' })).toBeVisible();
   await expect(page.locator('#voice')).toHaveValue('story:bm_george');
   await page.reload();
   await page.getByRole('button', { name: 'Three', exact: true }).click();

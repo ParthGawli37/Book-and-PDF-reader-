@@ -4,9 +4,31 @@ Open a book or document and have it read aloud. The sentence being read lights u
 
 Everything happens on your own device. Book Reader does not upload the files you open, and there is no account or key to set up.
 
-## Start it
+## Install it on Windows
 
-You need [Node.js](https://nodejs.org) 22.13 or newer.
+Open PowerShell from the Start menu, paste this line and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/ParthGawli37/Book-and-PDF-reader-/main/install.ps1 | iex
+```
+
+It is a download of about 6 MB. You need nothing else installed, and no admin rights.
+
+| To | Type in any terminal |
+| --- | --- |
+| Open it | `bookreader` |
+| Remove it | `bookreader remove` |
+| Update it | the install line again |
+
+You can also open it from the Start menu. It uses Microsoft Edge, or Google Chrome if Edge is missing, in a window of its own that is separate from your normal browsing.
+
+Removing it deletes the app, its Start menu entry, the `bookreader` command and any library you chose to keep. The only trace left is what Windows itself records, such as the commands typed in your terminal.
+
+You can read [the install script](install.ps1) before running it.
+
+## Run it on a Mac or Linux
+
+There is no installer for these yet. You need [Node.js](https://nodejs.org) 22.13 or newer.
 
 ```sh
 git clone --depth 1 https://github.com/ParthGawli37/Book-and-PDF-reader-.git
@@ -14,10 +36,6 @@ cd Book-and-PDF-reader-
 npm install
 npm start
 ```
-
-Your browser opens with Book Reader ready. Choose a file, then press the yellow play button.
-
-This is the way to run it while it is being built. A web link with nothing to install comes next.
 
 ## What it opens
 
@@ -52,7 +70,9 @@ Books, your place in them, settings and the downloaded voice are held in memory.
 
 If you would rather keep them, turn on **Keep my library on this device** at the bottom of the library. Turning it off again deletes everything it saved.
 
-Your browser itself still records the page address in its history, and may keep small compiled copies of the app's own scripts, as it does for any website. A private window avoids that too.
+On Windows, the installed app also deletes its whole browser profile when you close it, so no history or cache is left. If the computer shuts down while Book Reader is open, that happens the next time you open it.
+
+If you run it with `npm start` instead, your normal browser records the page address in its history, and may keep small compiled copies of the app's own scripts, as it does for any website.
 
 ## Books in the library
 
@@ -70,8 +90,7 @@ They are unchanged copies, kept on the [`books`](https://github.com/ParthGawli37
 
 ## Coming next
 
-1. An optional teacher that answers questions about the open book.
-2. A link that opens the app with nothing to install.
+An optional teacher that answers questions about the open book.
 
 ## For developers
 
@@ -82,6 +101,8 @@ npm run test:app    # the real app in Chromium
 npm run build       # static site in dist/
 ```
 
+GitHub runs all of these on every push, then installs, uses and removes the app on a real Windows machine. When `main` passes, the ready-made app goes to the `app` branch, which the installer downloads.
+
 The app tests need a browser once: `npx playwright install chromium`. To use a browser you already have, set `CHROME_PATH` to it.
 
 | Folder | What it does |
@@ -91,6 +112,7 @@ The app tests need a browser once: `npx playwright install chromium`. To use a b
 | `src/narration` | Reads sentences in order through a voice that can be swapped |
 | `src/narration/story` | The storyteller voice: sounds, speech and cutting it into sentences |
 | `src/storage.js` | The only place that writes to the device, and only when asked |
+| `install.ps1`, `windows` | The Windows installer, and the launcher that opens, clears up and removes the app |
 | `public/_headers` | What a web host should send: no stored copies, and several processor cores for the voice |
 
 ## Credits

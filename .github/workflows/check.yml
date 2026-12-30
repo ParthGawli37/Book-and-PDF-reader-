@@ -1,0 +1,55 @@
+# Tests every push. When main passes, the ready-to-run app is put on the "app"
+# branch, which is what install.ps1 downloads.
+name: Check and publish
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+      - run: |
+          mkdir -p package
+          cp -r dist package/app
+          cp windows/* package/
+          rm -f package/app/_headers
+      - uses: actions/upload-artifact@v4
+        with: { name: package, path: package }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: package, path: package }
+      - run: Compress-Archive package app.zip
+      - run: node tests/windows.mjs app.zip
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: package, path: package }
+      - run: |
+          cd package
+          git init -q -b app
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "App built from ${GITHUB_SHA}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -f "https://github.com/${GITHUB_REPOSITORY}.git" app
+        env:
+          TOKEN: ${{ github.token }}

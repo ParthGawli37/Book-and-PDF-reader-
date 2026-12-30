@@ -13,7 +13,16 @@ try {
 
 export const isKeeping = () => keeping;
 
-export function startKeeping() {
+// The installed app deletes the whole browser profile when it closes, unless it
+// is told here that something in it should stay.
+async function tellInstalledApp(method) {
+  if (!new URLSearchParams(location.search).has('installed')) return;
+  const answer = await fetch('keep', { method });
+  if (!answer.ok) throw new Error('The installed app did not answer');
+}
+
+export async function startKeeping() {
+  await tellInstalledApp('PUT');
   localStorage.setItem(KEY, 'yes');
   keeping = true;
   navigator.storage?.persist?.();
@@ -31,6 +40,7 @@ export async function stopKeeping() {
     request.onsuccess = resolve;
     request.onerror = () => reject(request.error);
   });
+  await tellInstalledApp('DELETE');
 }
 
 export const downloads = async () => (keeping ? globalThis.caches?.open(DOWNLOADS).catch(() => null) : null);

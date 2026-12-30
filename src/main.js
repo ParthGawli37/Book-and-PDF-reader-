@@ -345,7 +345,7 @@ $('keep').onchange = async (event) => {
   box.disabled = true;
   try {
     if (box.checked) {
-      startKeeping();
+      await startKeeping();
       saveSettings(settings);
       await library.saveEverything();
     } else {
@@ -354,7 +354,7 @@ $('keep').onchange = async (event) => {
     }
   } catch (error) {
     console.warn(error);
-    notify(box.checked ? 'There was no room to keep everything on this device.' : 'Some saved files could not be cleared. Try again.');
+    notify(box.checked ? 'Your library could not all be kept on this device. There may not be enough room.' : 'Some saved files could not be cleared. Try again.');
   }
   box.checked = isKeeping();
   box.disabled = false;

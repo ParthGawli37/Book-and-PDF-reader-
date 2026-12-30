@@ -16,7 +16,8 @@
     Write-Host 'Getting Book Reader...'
     if ($env:BOOKREADER_ZIP) { Copy-Item $env:BOOKREADER_ZIP $zip } # used by the tests
     else { Invoke-WebRequest $source -OutFile $zip -UseBasicParsing }
-    Expand-Archive $zip (Join-Path $work 'files')
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $work 'files'))
     $new = (Get-ChildItem (Join-Path $work 'files') -Recurse -Filter 'bookreader.ps1' | Select-Object -First 1).DirectoryName
     if (-not $new -or -not (Test-Path (Join-Path $new 'app\index.html'))) { throw 'The download is incomplete. Please try again.' }
 

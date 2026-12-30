@@ -35,10 +35,34 @@ function inMemory(buffer) {
   };
 }
 
+// A graphics card that Windows only imitates in software is far slower than the
+// processor, so it is not used.
+async function hasGraphicsCard() {
+  const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  if (!adapter) return false;
+  const { isFallbackAdapter, description, vendor, architecture } = adapter.info ?? {};
+  return !isFallbackAdapter && !/basic render|warp|swiftshader|llvmpipe|software/i.test(`${description} ${vendor} ${architecture}`);
+}
+
 async function openModel(buffer, options) {
-  const model = new Wllama({ default: new URL(wasmUrl, self.location.href).href }, { logger, suppressNativeLog: true });
   const file = inMemory(buffer);
-  await model.loadModel([file], options);
+  const open = async (more) => {
+    const model = new Wllama({ default: new URL(wasmUrl, self.location.href).href }, { logger, suppressNativeLog: true });
+    try {
+      await model.loadModel([file], { ...options, ...more });
+      return model;
+    } catch (error) {
+      await model.exit().catch(() => {});
+      throw error;
+    }
+  };
+  const processorOnly = { n_gpu_layers: 0 };
+  const model = options.n_gpu_layers === 0 || !(await hasGraphicsCard())
+    ? await open(processorOnly)
+    : await open({}).catch((error) => {
+      console.warn('The teacher is using the processor, because the graphics card did not work.', error);
+      return open(processorOnly);
+    });
   file.letGo?.();
   return model;
 }

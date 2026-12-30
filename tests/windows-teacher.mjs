@@ -10,11 +10,19 @@ const STORY = 'Mara kept the lighthouse alone. When the great storm came, the la
 
 install();
 const page = await open();
+page.on('console', (message) => { if (message.type() !== 'log') console.log(`  ${message.type()}: ${message.text().slice(0, 300)}`); });
+step(`graphics: ${await page.evaluate(async () => {
+  const adapter = await navigator.gpu?.requestAdapter();
+  const { vendor, architecture, description, isFallbackAdapter } = adapter?.info ?? {};
+  return adapter ? JSON.stringify({ vendor, architecture, description, isFallbackAdapter }) : 'none';
+})}`);
+const watching = setInterval(async () => console.log(`  ${await page.locator('#teacher-status').textContent().catch(() => '')}`), 15_000);
 await page.setInputFiles('#file', { name: 'Mara.txt', mimeType: 'text/plain', buffer: Buffer.from(STORY) });
 await page.getByRole('button', { name: 'Ask the teacher' }).click();
 const began = Date.now();
 await page.getByRole('button', { name: 'Get the teacher' }).click();
 await page.locator('#question').waitFor({ timeout: 300_000 });
+clearInterval(watching);
 step(`ready after ${Math.round((Date.now() - began) / 1000)} seconds, download included`);
 
 const asked = Date.now();

@@ -1,7 +1,7 @@
 // Reads headings, paragraphs, lists and verse out of HTML. Only the text is
 // kept, so nothing in an opened file can run or load anything.
 
-import { looksLikeVerse } from '../text/units.js';
+import { looksLikePlay, looksLikeVerse, playBlocks } from '../text/units.js';
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'NAV', 'HEAD', 'TITLE', 'SVG', 'MATH', 'IFRAME', 'OBJECT', 'BUTTON', 'FORM', 'SELECT', 'TEXTAREA', 'AUDIO', 'VIDEO', 'CANVAS']);
 const BLOCK = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'ASIDE', 'HEADER', 'FOOTER', 'BLOCKQUOTE', 'LI', 'UL', 'OL', 'DL', 'DT', 'DD', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'FIGURE', 'FIGCAPTION', 'HR', 'BODY', 'HGROUP', 'ADDRESS', 'DETAILS', 'SUMMARY', 'CAPTION']);
@@ -57,6 +57,12 @@ export function blocksFromNode(root) {
       return;
     }
     flush();
+    if (tag === 'TR') {
+      const cells = [...node.children].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      // A table that only lays out the page is read as ordinary text.
+      const layout = node.querySelector('table, h1, h2, h3, h4, li, br') || node.querySelectorAll('p').length > node.children.length;
+      if (cells.length > 1 && !layout && cells.every((cell) => cell.length < 200)) { blocks.push({ type: 'row', text: `${cells.join(', ')}.`.replace(/([.!?])\.$/, '$1') }); return; }
+    }
     if (tag === 'PRE' && node.querySelector('code, samp, kbd')) {
       const code = node.textContent.replace(/^\n|\s+$/g, '');
       if (code.trim()) blocks.push({ type: 'code', text: code });
@@ -79,7 +85,14 @@ export function blocksFromNode(root) {
 
   walk(root, context);
   flush();
-  return joinStanzas(blocks);
+  return stage(joinStanzas(blocks));
+}
+
+// Sets out a play as speakers, lines and stage directions.
+function stage(blocks) {
+  const lines = (block) => (block.type === 'paragraph' || block.type === 'verse' ? block.lines ?? [block.text] : null);
+  if (!looksLikePlay(blocks.map(lines).filter(Boolean))) return blocks;
+  return blocks.flatMap((block) => (lines(block) && playBlocks(lines(block))) || block);
 }
 
 // Many ebooks set each line of a poem as its own paragraph, one after another.

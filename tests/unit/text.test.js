@@ -201,3 +201,41 @@ test('notes printed beside code are read after it', () => {
   expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'code', 'paragraph', 'paragraph']);
   expect(blocks[2].text).toBe('Add each force to the total, one at a time.');
 });
+
+describe('different kinds of writing', () => {
+  const kinds = (text) => blocksFromText(text).map((b) => b.type);
+  const said = (text) => blocksFromText(text).flatMap((b) => unitsFromBlocks([b])).map((u) => u.speech);
+
+  test('reads a play as speakers, lines and stage directions', () => {
+    const play = 'ACT I. SCENE II.\n\n[Enter ROMEO]\n\nROMEO.\nBut soft, what light through yonder window breaks?\nIt is the east, and Juliet is the sun.\n\nJULIET. O Romeo, Romeo!';
+    expect(kinds(play)).toEqual(['heading', 'direction', 'speaker', 'verse', 'speaker', 'paragraph']);
+    expect(said(play)).toContain('JULIET');
+  });
+
+  test('does not take capitals in an article for a play', () => {
+    expect(kinds('NASA: the agency said it will fly.\n\nThe launch is set for May.\n\nWARNING. Keep clear of the pad.\n\nCrowds are expected.')).toEqual(Array(4).fill('paragraph'));
+  });
+
+  test('keeps the lines of a poem without capitals or rhyme', () => {
+    expect(kinds('so much depends\nupon\n\na red wheel\nbarrow\n\nglazed with rain\nwater')).toEqual(['verse', 'verse', 'verse']);
+  });
+
+  test('says recipe amounts, temperatures and step numbers naturally', () => {
+    expect(said('1. Heat the oven to 180°C.')).toEqual(['1. Heat the oven to 180 degrees Celsius.']);
+    expect(said('Add 1/2 cup and 1 ½ spoons.')).toEqual(['Add half a cup and 1 and a half spoons.']);
+    expect(said('It is open 24/7 since 3/4/2020.')).toEqual(['It is open 24/7 since 3/4/2020.']);
+  });
+
+  test('says large sums whole and leaves note numbers out', () => {
+    expect(said('Repairs cost £3.2 million.[1] See Eq. 3 and x².')).toEqual(['Repairs cost 3.2 million pounds.', 'See Equation 3 and x squared.']);
+  });
+
+  test('sets out a play in an e-book', () => {
+    const play = ['[Enter ROMEO]', 'ROMEO. It is the east.', 'JULIET. Romeo!', 'ROMEO. My dear?', 'JULIET. At what hour?'].map((l) => `<p>${l}</p>`).join('');
+    expect(blocksFromHtml(play).map((b) => b.type)).toEqual(['direction', ...Array(4).fill(['speaker', 'paragraph']).flat()]);
+  });
+
+  test('reads a table row by row', () => {
+    expect(blocksFromHtml('<table><tr><th>Year</th><th>Income</th></tr><tr><td>1</td><td>$1,000</td></tr></table>').map((b) => b.text)).toEqual(['Year, Income.', '1, $1,000.']);
+  });
+});

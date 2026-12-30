@@ -18,8 +18,8 @@ const VOICES = [
 ].map(([id, name, about]) => ({ id, voiceURI: `story:${id}`, name, about, lang: id[0] === 'b' ? 'en-GB' : 'en-US', story: true }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
-// A heading or a line of a poem is given a little more room.
-const PACE = { heading: 0.93, verse: 0.92 };
+// A heading, a line of a poem or a row of a table is given a little more room.
+const PACE = { heading: 0.93, verse: 0.92, direction: 0.95, row: 0.95 };
 
 export class StoryVoice {
   constructor({ makeWorker = () => new Worker(new URL('./story/worker.js', import.meta.url), { type: 'module' }) } = {}) {

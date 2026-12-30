@@ -2,13 +2,15 @@
 // original text, so the reader can highlight exactly what is being spoken.
 
 const TITLE = /^(?:mrs|mr|ms|dr|prof|rev|gen|sgt|capt|lt|st|mt)\.$/i;
-const ABBREVIATION = /^(?:e\.g|i\.e|etc|vs|approx|dept|figs?|nos?|vols?|pp?|ch|inc|ltd|co|ph\.d|m\.d|a\.m|p\.m)\.$/i;
-const NUMBERED = /^(?:figs?|nos?|vols?|pp?|ch)\.$/i;
+const ABBREVIATION = /^(?:e\.g|i\.e|etc|vs|approx|dept|eqs?|secs?|figs?|nos?|vols?|pp?|ch|inc|ltd|co|ph\.d|m\.d|a\.m|p\.m)\.$/i;
+const NUMBERED = /^(?:figs?|eqs?|secs?|nos?|vols?|pp?|ch)\.$/i;
+const LIST_NUMBER = /^\(?(?:\d{1,3}|[a-zA-Z])[.)]$/;
 const SPEECH_VERB = /^(?:said|asked|replied|shouted|whispered|screamed|cried|called|answered|muttered|exclaimed|added|continued)\b/i;
 const OPENERS = /^["“‘'«([{]+/;
 const ENDING = /([.!?…।؟]+)(["”’'»\])}]*)$/u;
 
 function endsSentence(word, next, afterNext) {
+  word = word.replace(/(?<=[.!?"”])\[\d{1,3}\]$/, ""); // a note number after the stop: "it did.[1]"
   const match = word.match(ENDING);
   if (!match) return false;
   if (!next) return true;
@@ -35,6 +37,8 @@ export function splitSentences(text) {
   words.forEach((word, i) => {
     if (start === null) start = word.start;
     const next = words[i + 1]?.text;
+    // "1. Heat the oven" is one thing to say.
+    if (next && start === word.start && sentences.length === 0 && LIST_NUMBER.test(word.text)) return;
     if (!next || endsSentence(word.text, next, words[i + 2]?.text)) {
       const sentence = text.slice(start, word.end);
       if (/[\p{L}\p{N}]/u.test(sentence)) sentences.push({ start, end: word.end, text: sentence });

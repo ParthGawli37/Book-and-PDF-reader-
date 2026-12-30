@@ -179,6 +179,9 @@ main :focus-visible { outline-color: var(--shade); }
 #page.flow > :first-child { margin-top: 0; }
 #page.flow .verse { padding-left: 1.5em; white-space: pre-line; }
 #page.flow .code { padding: 1em; background: #eef2f0; font: .85em/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+#page.flow .speaker { margin-bottom: .2em; font-weight: 700; }
+#page.flow .direction { font-style: italic; }
+#page.flow .row { margin: 0; padding: .4em 0; border-bottom: 1px solid #d5ddd9; }
 #page.flow .list { padding-left: 1.5em; }
 #page.flow span { cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 

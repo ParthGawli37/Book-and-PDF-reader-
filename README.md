@@ -42,13 +42,13 @@ Click any sentence to start from there. Voice, speed and text size are at the bo
 
 ## Voices
 
-**Storyteller** voices say several sentences in one breath, so the tone carries from one to the next. There are eight, American and British. They run on your device, and the text never leaves it. The voice is a 92 MB download from Hugging Face, and Book Reader asks before getting it. It speaks English only.
+**Storyteller** voices say several sentences in one breath, so the tone carries from one to the next. There are eight, American and British, listed alphabetically. Bella is used until you choose another, and your choice stays until you change it. They run on your device, and the text never leaves it. The voice is a 92 MB download from Hugging Face, and Book Reader asks before getting it. It speaks English only.
 
 **This browser** lists the voices your browser and computer provide. They start at once, and other languages use them. Some browsers also list online voices, which send the text to the browser's maker.
 
 ## What stays on your device
 
-Books, your place in them, settings and the downloaded voice are held in memory. Closing Book Reader clears them all, so the voice downloads again next time.
+Books, your place in them, settings and the downloaded voice are held in memory. Closing Book Reader clears them all, so the voice downloads again and your choices go back to the defaults next time.
 
 If you would rather keep them, turn on **Keep my library on this device** at the bottom of the library. Turning it off again deletes everything it saved.
 

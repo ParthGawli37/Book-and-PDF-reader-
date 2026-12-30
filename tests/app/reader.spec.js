@@ -201,7 +201,7 @@ test('with the library kept, the storyteller voice downloads once and reads to t
   expect(requests).toEqual([]);
   await page.getByRole('button', { name: 'Get the voice' }).click();
   await expect(page.locator('#notice')).toBeHidden();
-  await expect(page.locator('#voice')).toHaveValue('story:af_heart');
+  await expect(page.locator('#voice')).toHaveValue('story:af_bella');
   await play(page);
   await expect.poll(() => page.evaluate(() => window.played.length)).toBe(3);
   await finished(page);
@@ -330,4 +330,24 @@ test('turning keeping off clears the device at once', async ({ page }) => {
   await expect(page.locator('#count')).toHaveText('of 2');
   await page.reload();
   await expect(page.locator('#shelf')).not.toContainText('Two Tales');
+});
+
+test('voices are alphabetical, and a chosen one stays until it is changed', async ({ page }) => {
+  await serveVoice(page);
+  await keepLibrary(page);
+  await open(page, epubFile());
+  const names = await page.locator('#voice optgroup[label="Storyteller"] option').allTextContents();
+  expect(names).toEqual([...names].sort());
+  await page.getByRole('button', { name: 'Get the voice' }).click();
+  await expect(page.locator('#notice')).toBeHidden();
+  await expect(page.locator('#voice')).toHaveValue('story:af_bella');
+  await page.locator('#voice').selectOption('story:bm_george');
+  await page.locator('#rate').selectOption('1.15');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.setInputFiles('#file', file('Three.txt', say));
+  await expect(page.locator('#voice')).toHaveValue('story:bm_george');
+  await page.reload();
+  await page.getByRole('button', { name: 'Three', exact: true }).click();
+  await expect(page.locator('#voice')).toHaveValue('story:bm_george');
+  await expect(page.locator('#rate')).toHaveValue('1.15');
 });

@@ -332,7 +332,7 @@ $('rate').onchange = (event) => {
   narrator.setRate(settings.rate);
 };
 $('voice').onchange = (event) => chooseVoice(event.target.value);
-$('offer-yes').onclick = () => chooseVoice(story.voices()[0].voiceURI);
+$('offer-yes').onclick = () => chooseVoice(settings.voice.startsWith('story:') ? settings.voice : story.voices()[0].voiceURI);
 $('offer-no').onclick = () => {
   settings.offered = true;
   saveSettings(settings);

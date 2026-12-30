@@ -10,11 +10,13 @@ const AHEAD = 45; // seconds of finished speech to keep waiting
 const AHEAD_IDLE = 12; // the same, before anyone has pressed play
 const KEEP = 80; // sentences to remember, so going back is instant
 
+// Alphabetical. The first is used until the reader chooses another.
 const VOICES = [
   ['af_heart', 'Heart', 'American woman'], ['af_bella', 'Bella', 'American woman'], ['af_nicole', 'Nicole', 'American woman, soft'],
   ['am_michael', 'Michael', 'American man'], ['am_fenrir', 'Fenrir', 'American man'],
   ['bf_emma', 'Emma', 'British woman'], ['bm_george', 'George', 'British man'], ['bm_fable', 'Fable', 'British man'],
-].map(([id, name, about]) => ({ id, voiceURI: `story:${id}`, name, about, lang: id[0] === 'b' ? 'en-GB' : 'en-US', story: true }));
+].map(([id, name, about]) => ({ id, voiceURI: `story:${id}`, name, about, lang: id[0] === 'b' ? 'en-GB' : 'en-US', story: true }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
 // A heading or a line of a poem is given a little more room.
 const PACE = { heading: 0.93, verse: 0.92 };

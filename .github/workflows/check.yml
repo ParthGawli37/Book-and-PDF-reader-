@@ -35,6 +35,21 @@ jobs:
         with: { name: package, path: package }
       - run: Compress-Archive package app.zip
       - run: node tests/windows.mjs app.zip
+  # Downloads the real models and asks a question. It does not hold up
+  # publishing, because it depends on another site being up.
+  teacher:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: package, path: package }
+      - run: Compress-Archive package app.zip
+      - run: node tests/windows-teacher.mjs app.zip
   publish:
     if: github.ref == 'refs/heads/main'
     needs: windows

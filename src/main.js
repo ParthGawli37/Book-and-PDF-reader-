@@ -10,6 +10,7 @@ import { Narrator } from './narration/narrator.js';
 import { MODEL } from './narration/story/downloads.js';
 import { Voices } from './narration/voices.js';
 import { PageView } from './page-view.js';
+import { TeacherPanel } from './teacher/panel.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { drawShelf, megabytes } from './shelf.js';
 import { isKeeping, startKeeping, stopKeeping } from './storage.js';
@@ -24,8 +25,19 @@ let page = 1;
 let opening = 0;
 
 const view = new PageView($('page'), (unit) => {
+  view.light(unit.index);
   narrator.moveTo(page, unit.index);
   play();
+});
+
+const teacher = new TeacherPanel({
+  place: () => ({ page, unit: view.units?.[view.lit] }),
+  onAsk: () => narrator.pause(),
+  onPage: async (number, sentence) => {
+    await turnTo(number);
+    if (page === number) view.lightText(sentence);
+  },
+  onToggle: () => { if (doc?.kind === 'pdf') redraw(); },
 });
 
 const narrator = new Narrator({
@@ -37,6 +49,7 @@ const narrator = new Narrator({
   onPage: (number) => showPage(number),
   onState: (playing) => {
     document.body.classList.toggle('reading', playing);
+    teacher.rest(playing && Boolean(narrator.voice?.story));
     $('play').setAttribute('aria-label', playing ? 'Pause' : 'Read aloud');
   },
   onError: (error) => {
@@ -77,7 +90,7 @@ async function open(file, { included } = {}) {
   book = kept;
   narrator.load(doc);
   notify('');
-  $('library').hidden = false;
+  $('library').hidden = $('ask').hidden = false;
   $('welcome').hidden = true;
   $('controls').hidden = false;
   // The tab keeps its plain name, because browsers write tab names in the history.
@@ -87,6 +100,7 @@ async function open(file, { included } = {}) {
   const at = Math.min(kept?.page ?? 1, doc.pageCount);
   narrator.moveTo(at, kept?.index ?? 0);
   await showPage(at);
+  teacher.setBook(doc, at);
   if (kept?.index && page === at) view.light(kept.index, true);
   warnIfNoText(next);
   offerStory();
@@ -111,12 +125,13 @@ function keepPlace(at, index) {
 async function showLibrary() {
   opening += 1;
   narrator.pause();
-  $('page').hidden = $('controls').hidden = $('library').hidden = $('offer').hidden = true;
+  $('page').hidden = $('controls').hidden = $('library').hidden = $('ask').hidden = $('offer').hidden = true;
   $('welcome').hidden = false;
   $('title').textContent = 'Book Reader';
   notify('');
   doc?.close();
   doc = book = null;
+  teacher.setBook(null);
   narrator.load(null);
   $('desk').scrollTop = 0;
   await refreshShelf();
@@ -167,6 +182,7 @@ function notify(message, isProblem = true) {
 
 async function showPage(number) {
   page = number;
+  teacher.setPlace(number);
   $('number').value = number;
   $('previous').disabled = number <= 1;
   $('next').disabled = number >= doc.pageCount;
@@ -374,7 +390,7 @@ addEventListener('drop', (event) => {
 });
 addEventListener('keydown', (event) => {
   if (!doc || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target.closest('input, select, button')) return;
+  if (event.target.closest('input, select, button, #teacher')) return;
   if (event.key === ' ') togglePlay();
   else if (event.key === 'ArrowLeft') turnTo(page - 1);
   else if (event.key === 'ArrowRight') turnTo(page + 1);

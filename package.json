@@ -8,9 +8,10 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "start": "vite --open",
-    "dev": "vite",
-    "build": "vite build",
+    "teacher": "node scripts/teacher-files.mjs",
+    "start": "npm run teacher && vite --open",
+    "dev": "npm run teacher && vite",
+    "build": "npm run teacher && vite build",
     "preview": "vite preview",
     "test": "vitest run && playwright test",
     "test:unit": "vitest run",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@fontsource-variable/literata": "^6.0.2",
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@wllama/wllama": "^4.1.0",
     "fflate": "^0.8.4",
     "mammoth": "^1.13.1",
     "marked": "^18.4.5",
@@ -31,6 +33,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "pdf-lib": "^1.17.1",
+    "pyodide": "^314.0.8",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

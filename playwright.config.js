@@ -9,5 +9,5 @@ export default defineConfig({
     // Set CHROME_PATH to use a browser that is already installed.
     launchOptions: { executablePath: process.env.CHROME_PATH || undefined },
   },
-  webServer: { command: 'npx vite build --mode test --outDir dist-test && npx vite preview --outDir dist-test --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'npm run teacher && npx vite build --mode test --outDir dist-test && npx vite preview --outDir dist-test --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI },
 });

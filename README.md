@@ -1,6 +1,6 @@
 # Book Reader
 
-Open a book or document and have it read aloud. The sentence being read lights up on the page, and pages turn by themselves.
+Open a book or document and have it read aloud. The sentence being read lights up on the page, and pages turn by themselves. A built-in teacher explains what you are reading.
 
 Everything happens on your own device. Book Reader does not upload the files you open, and there is no account or key to set up.
 
@@ -12,7 +12,7 @@ Open PowerShell from the Start menu, paste this line and press Enter:
 irm https://raw.githubusercontent.com/ParthGawli37/Book-and-PDF-reader-/main/install.ps1 | iex
 ```
 
-It is a download of about 6 MB. You need nothing else installed, and no admin rights.
+It is a download of about 20 MB. You need nothing else installed, and no admin rights.
 
 | To | Type in any terminal |
 | --- | --- |
@@ -53,6 +53,9 @@ Scanned PDFs that are only pictures of pages can't be read yet, and neither can 
 - Page numbers and repeated headers are skipped.
 - Words split across two lines are joined again.
 - Poems are read line by line, with a pause that follows the punctuation.
+- Plays in e-books, Word, web and text files are set out as speakers, lines and stage directions. In a PDF they are read as ordinary text.
+- Tables in those files are read a row at a time.
+- Amounts, temperatures and fractions are said naturally: ½ is "half a" and 180°C is "180 degrees Celsius".
 - Headings, paragraphs and list items each get their own pause.
 - Code and formulas are announced ("There is some code here") instead of being spelled out. Notes printed beside code are read after it.
 
@@ -64,9 +67,23 @@ Click any sentence to start from there. Voice, speed and text size are at the bo
 
 **This browser** lists the voices your browser and computer provide. They start at once, and other languages use them. Some browsers also list online voices, which send the text to the browser's maker.
 
+## The teacher
+
+Choose **Ask the teacher** while a book is open. You can ask a question, or have the page or sentence you are on explained in simpler words. Under each answer to a question are the lines it came from, with a page number you can click.
+
+It works out what kind of writing is open and explains it to suit: a story, a poem, a play, a textbook, advice such as a money book, or a news article. You can change that under **Explain it as**.
+
+Everything runs on your device, with no account, key or outside AI service. The first time you open it, Book Reader asks before downloading its two small models from Hugging Face (564 MB together). It needs about 2 GB of free memory. On a computer without a graphics card an answer can take 5 to 15 seconds to begin. Browsers other than Edge and Chrome may be slower.
+
+**It can be wrong.** It is a small model. When we tried it on two books and four short texts it usually found the right pages, but it sometimes explained them wrongly, most of all with poems and old plays. Check it against the lines from the book. It warns you when an answer has a number or name that is not in those lines.
+
+### Built on DocIntel
+
+The teacher is an agent built with [DocIntel](https://github.com/ParthGawli37/docintel-platform). DocIntel's own code, unchanged, cuts up the book, indexes it, searches it by words and meaning together, and cites the passages. It runs in the browser on [Pyodide](https://pyodide.org). [`book_teacher.py`](src/teacher/book_teacher.py) supplies the pieces DocIntel leaves open: the open book as the source, memory instead of Qdrant, and the two small models instead of NVIDIA's.
+
 ## What stays on your device
 
-Books, your place in them, settings and the downloaded voice are held in memory. Closing Book Reader clears them all, so the voice downloads again and your choices go back to the defaults next time.
+Books, your place in them, settings, your questions and the downloaded voice and teacher are held in memory. Closing Book Reader clears them all, so the voice and teacher download again and your choices go back to the defaults next time.
 
 If you would rather keep them, turn on **Keep my library on this device** at the bottom of the library. Turning it off again deletes everything it saved.
 
@@ -85,12 +102,10 @@ They are unchanged copies, kept on the [`books`](https://github.com/ParthGawli37
 
 ## Known limits
 
+- One voice reads everything. It does not change for each character or for a sad or funny scene.
+- The teacher works best in English.
 - Tables in PDFs are read as plain text, which can sound odd. Unusual formulas can still slip through as text.
 - On slow computers and phones the storyteller voice may leave gaps. Book Reader says so when that happens.
-
-## Coming next
-
-An optional teacher that answers questions about the open book.
 
 ## For developers
 
@@ -111,10 +126,14 @@ The app tests need a browser once: `npx playwright install chromium`. To use a b
 | `src/text` | Splits sentences, prepares them for speech and sets the pauses |
 | `src/narration` | Reads sentences in order through a voice that can be swapped |
 | `src/narration/story` | The storyteller voice: sounds, speech and cutting it into sentences |
+| `src/teacher` | The teacher: its panel, kinds of writing, models, and the agent built on DocIntel |
+| `scripts/teacher-files.mjs` | Fetches DocIntel and its Python packages before a build, at fixed versions |
 | `src/storage.js` | The only place that writes to the device, and only when asked |
 | `install.ps1`, `windows` | The Windows installer, and the launcher that opens, clears up and removes the app |
 | `public/_headers` | What a web host should send: no stored copies, and several processor cores for the voice |
 
 ## Credits
+
+The teacher's answers come from [Qwen3.5 0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) (Apache 2.0) and its search from [BGE small](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT). They run on [wllama](https://github.com/ngxson/wllama) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), and DocIntel runs on [Pyodide](https://pyodide.org) (MPL 2.0).
 
 The storyteller voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), run with [ONNX Runtime](https://onnxruntime.ai) (MIT). Pronunciation comes from [phonemizer.js](https://github.com/xenova/phonemizer.js), which contains [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL 3.0).

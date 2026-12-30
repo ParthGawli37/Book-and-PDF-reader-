@@ -64,21 +64,43 @@ export function database() {
   return opening;
 }
 
-// Fetches a file without letting the browser put a copy in its disk cache.
+// Fetches a large file, checks it, and keeps it only if the reader keeps their
+// library on this device.
+export async function fetchOnce(url, { onProgress, bytes, sha256 } = {}) {
+  const store = await downloads();
+  const saved = await store?.match(url);
+  if (saved) return new Uint8Array(await saved.arrayBuffer());
+  const file = await download(url, onProgress, bytes);
+  if (sha256 && (await hash(file)) !== sha256) throw new Error('The download was damaged');
+  await store?.put(url, new Response(file)).catch(() => {});
+  return file;
+}
+
+export const isSaved = async (url) => Boolean(await (await downloads())?.match(url));
+
+async function hash(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// "no-store" stops the browser putting a copy in its disk cache. Knowing the
+// size beforehand means a large file is only held once.
 export async function download(url, onProgress, bytes) {
   const response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
-  const parts = [];
+  let file = new Uint8Array(bytes ?? 1 << 20);
   let received = 0;
   for (const reader = response.body.getReader(); ;) {
     const { done, value } = await reader.read();
     if (done) break;
-    parts.push(value);
+    if (received + value.length > file.length) {
+      const larger = new Uint8Array(Math.max(file.length * 2, received + value.length));
+      larger.set(file.subarray(0, received));
+      file = larger;
+    }
+    file.set(value, received);
     received += value.length;
     onProgress?.(Math.min(1, received / (bytes ?? received)));
   }
-  const whole = new Uint8Array(received);
-  let at = 0;
-  for (const part of parts) { whole.set(part, at); at += part.length; }
-  return whole;
+  return received === file.length ? file : file.slice(0, received);
 }

@@ -11,7 +11,7 @@ export default defineConfig({
   base: './',
   build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['onnxruntime-web'] },
+  optimizeDeps: { exclude: ['onnxruntime-web', '@wllama/wllama', 'pyodide'] },
   server: { headers },
   // public/_headers sends the same from a web host. "no-store" stops the browser
   // keeping a copy of the app on the device.

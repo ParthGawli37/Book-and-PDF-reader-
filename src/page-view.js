@@ -19,6 +19,7 @@ export class PageView {
       : this.drawFlow(data, zoom);
     if (!content || drawing !== this.drawing) return false;
     this.marks = content.marks;
+    this.units = data.units;
     this.element.className = doc.kind;
     this.element.replaceChildren(...content.nodes);
     this.element.hidden = false;
@@ -97,6 +98,14 @@ export class PageView {
     const marks = this.marks.get(index) ?? [];
     marks.forEach((mark) => mark.classList.add('lit'));
     if (follow && marks.length) this.follow(marks);
+  }
+
+  // Lights the sentence the teacher quoted.
+  lightText(text) {
+    const plain = (words) => words.replace(/\s+/g, ' ').trim();
+    const wanted = plain(text);
+    const unit = this.units?.find((u) => plain(u.text) === wanted) ?? this.units?.find((u) => wanted.includes(plain(u.text)) && u.text.length > 12);
+    if (unit) this.light(unit.index, true);
   }
 
   follow(marks) {

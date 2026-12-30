@@ -65,6 +65,7 @@ function Stop-Everything {
 function Send-Answer($context) {
   $request = $context.Request
   $response = $context.Response
+  $sending = $false
   try {
     $response.Headers['Cache-Control'] = 'no-store'
     $response.Headers['Cross-Origin-Opener-Policy'] = 'same-origin'
@@ -88,11 +89,16 @@ function Send-Answer($context) {
     $response.ContentType = if ($type) { $type } else { 'application/octet-stream' }
     $bytes = [IO.File]::ReadAllBytes($file)
     $response.ContentLength64 = $bytes.Length
-    if ($request.HttpMethod -ne 'HEAD') { $response.OutputStream.Write($bytes, 0, $bytes.Length) }
+    if ($request.HttpMethod -ne 'HEAD') {
+      # Sends in the background and closes when done. The page may ask for the
+      # next file before it has taken all of this one, so waiting would lock up.
+      $response.Close($bytes, $false)
+      $sending = $true
+    }
   } catch {
     # The page went away before the file was sent.
   } finally {
-    try { $response.Close() } catch { }
+    if (-not $sending) { try { $response.Close() } catch { } }
   }
 }
 
